@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AgentStreak — Daily Check-in for Agent ID Holders</title>
+<meta name="description" content="AgentStreak: daily on-chain check-ins for Agent ID holders, plus a calendar of free mints verified on-chain. No returns promised. DYOR.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap header-inner">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">&#10003;</span>
+      <span class="brand-name">AgentStreak</span>
+    </div>
+    <button id="connectBtn" class="btn btn-primary" type="button">Connect Wallet</button>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <h1>Show up every day.<br>Keep the streak alive.</h1>
+    <p class="lede">AgentStreak is a daily check-in for Agent ID holders. Check in once a day, on-chain, and build your streak. It also lists free mints that have actually been verified on-chain &mdash; nothing invented, nothing promised.</p>
+    <p id="walletStatus" class="wallet-status" role="status">Wallet not connected.</p>
+    <p id="networkStatus" class="network-status" role="status"></p>
+  </section>
+
+  <section id="checkinCard" class="card" aria-labelledby="checkinHeading">
+    <h2 id="checkinHeading">Daily check-in</h2>
+    <p class="card-sub">One check-in per wallet per day (UTC day). You confirm the transaction in your own wallet &mdash; AgentStreak never sends a transaction for you.</p>
+
+    <div class="stats">
+      <div class="stat">
+        <span class="stat-label">Current streak</span>
+        <span class="stat-value" id="streakValue">&mdash;</span>
+        <span class="stat-unit">days</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Your total check-ins</span>
+        <span class="stat-value" id="totalValue">&mdash;</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Last check-in day</span>
+        <span class="stat-value stat-value-small" id="lastDayValue">&mdash;</span>
+      </div>
+    </div>
+
+    <p id="holderStatus" class="holder-status" role="status">Connect your wallet to see whether it holds an Agent ID.</p>
+
+    <button id="checkInBtn" class="btn btn-primary btn-large" type="button" disabled>Check in today</button>
+    <p id="checkInStatus" class="tx-status" role="status"></p>
+
+    <div class="global-stats">
+      <span>Total check-ins: <strong id="globalTotal">&mdash;</strong></span>
+      <span>Unique checkers: <strong id="globalUnique">&mdash;</strong></span>
+    </div>
+  </section>
+
+  <section id="mintsSection" class="card" aria-labelledby="mintsHeading">
+    <h2 id="mintsHeading">Free-mint calendar</h2>
+    <p class="card-sub">Only free mints verified on-chain are listed here. If a mint has not been verified on-chain as real, deployed, and free with remaining supply, it does not appear.</p>
+
+    <h3>Upcoming</h3>
+    <div id="upcomingList" class="mint-list">
+      <p class="empty-note">No upcoming mints yet. Only free mints verified on-chain are listed here &mdash; this section stays empty until one is verified.</p>
+    </div>
+
+    <h3>Past</h3>
+    <div id="pastList" class="mint-list">
+      <p class="empty-note">Loading past mints&hellip;</p>
+    </div>
+  </section>
+
+  <section id="leaderboardSection" class="card" aria-labelledby="leaderboardHeading">
+    <h2 id="leaderboardHeading">Leaderboard</h2>
+    <p class="card-sub">Top streaks, read live from on-chain CheckIn events. No data is invented or stored by this site.</p>
+    <div id="leaderboardBody">
+      <p class="empty-note">Leaderboard not live yet &mdash; the check-in contract has not been deployed. It will appear here once the contract is live and check-ins exist.</p>
+    </div>
+    <p id="leaderboardMeta" class="muted"></p>
+  </section>
+
+  <section class="card disclaimer" aria-labelledby="disclaimerHeading">
+    <h2 id="disclaimerHeading">Please read</h2>
+    <ul>
+      <li><strong>DYOR.</strong> Check-ins and mints listed here are informational only. Always verify a contract address yourself before interacting with it.</li>
+      <li><strong>No returns promised.</strong> AgentStreak offers no rewards, yields, or financial returns of any kind. A streak is a record of showing up &mdash; nothing more.</li>
+      <li><strong>Your wallet, your keys.</strong> This site never asks for a seed phrase, private key, or password. You approve every transaction in your own wallet, and you can reject it at any time.</li>
+      <li>This site shows only your own connected wallet&rsquo;s streak. It never looks up other people&rsquo;s wallets.</li>
+      <li>Deployed on BNB Chain.</li>
+    </ul>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p>AgentStreak &mdash; open-source, no backend, no tracking. No returns promised. DYOR.</p>
+  </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.13.5/dist/ethers.umd.min.js"></script>
+<script src="config.js"></script>
+<script src="abi.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
