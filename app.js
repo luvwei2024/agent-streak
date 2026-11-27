@@ -312,6 +312,78 @@
   }
 
   // ---- Leaderboard (client-side eth_getLogs, no backend) ----
+  // Public BSC RPCs reject batched eth_getLogs (-32005 "limit exceeded"),
+  // so the leaderboard queries chunks SEQUENTIALLY — never in parallel —
+  // walks a fallback RPC list (publicnode first: it is the one verified
+  // 2026-11-27 to answer eth_getLogs while the dataseed endpoints return
+  // -32005), and retries rate-limit errors with backoff. If every RPC
+  // fails, the honest error text is shown; no data is ever guessed.
+  function leaderboardRpcUrls() {
+    var cfg = AGENTSTREAK_CONFIG;
+    var fallbacks = cfg.rpcFallbackUrls || [];
+    var urls = [];
+    // publicnode first: verified to answer eth_getLogs.
+    fallbacks.forEach(function (u) {
+      if (u.indexOf("publicnode") !== -1) urls.push(u);
+    });
+    urls.push(cfg.rpcUrl);
+    fallbacks.forEach(function (u) {
+      if (u.indexOf("publicnode") === -1) urls.push(u);
+    });
+    return urls;
+  }
+
+  function isRateLimitError(err) {
+    if (!err) return false;
+    if (err.code === -32005) return true;
+    var msg = String((err && err.message) || err || "").toLowerCase();
+    return msg.indexOf("limit exceeded") !== -1 ||
+      msg.indexOf("rate limit") !== -1 ||
+      msg.indexOf("too many requests") !== -1;
+  }
+
+  function sleep(ms) {
+    return new Promise(function (resolve) { setTimeout(resolve, ms); });
+  }
+
+  // Latest block number, trying each RPC URL in order.
+  function getLatestBlockWithFallback() {
+    var urls = leaderboardRpcUrls();
+    var lastError = null;
+    function tryUrl(i) {
+      if (i >= urls.length) return Promise.reject(lastError || new Error("all RPC endpoints failed for eth_blockNumber"));
+      return new ethers.JsonRpcProvider(urls[i]).getBlockNumber().catch(function (err) {
+        lastError = err;
+        return tryUrl(i + 1);
+      });
+    }
+    return tryUrl(0);
+  }
+
+  // One eth_getLogs call with fallback + backoff. Tries each RPC URL in
+  // order; per URL up to 3 attempts (delays 0s, 1s, 3s) on rate-limit or
+  // network errors before moving to the next URL.
+  function queryLogsWithFallback(filter, fromBlock, toBlock) {
+    var urls = leaderboardRpcUrls();
+    var delays = [0, 1000, 3000];
+    var lastError = null;
+    function tryUrl(i) {
+      if (i >= urls.length) return Promise.reject(lastError || new Error("all RPC endpoints failed for eth_getLogs"));
+      var contract = checkInContract(new ethers.JsonRpcProvider(urls[i]));
+      function attempt(j) {
+        return contract.queryFilter(filter, fromBlock, toBlock).catch(function (err) {
+          lastError = err;
+          if (j < delays.length - 1 && isRateLimitError(err)) {
+            return sleep(delays[j + 1]).then(function () { return attempt(j + 1); });
+          }
+          throw err;
+        });
+      }
+      return attempt(0).catch(function () { return tryUrl(i + 1); });
+    }
+    return tryUrl(0);
+  }
+
   function leaderboardNotLive(reason) {
     leaderboardBody.innerHTML = "";
     var p = document.createElement("p");
@@ -327,26 +399,32 @@
       return;
     }
     var cfg = AGENTSTREAK_CONFIG;
-    var rpc = new ethers.JsonRpcProvider(cfg.rpcUrl);
-    var contract = checkInContract(rpc);
     var fromBlock;
     var toBlock;
 
-    rpc.getBlockNumber().then(function (latest) {
+    getLatestBlockWithFallback().then(function (latest) {
       toBlock = latest;
       fromBlock = cfg.deploymentBlock != null
         ? cfg.deploymentBlock
         : Math.max(0, latest - cfg.leaderboardRecentBlocks);
-      var filter = contract.filters.CheckIn();
-      var chunks = [];
+      var filter = checkInContract(new ethers.JsonRpcProvider(leaderboardRpcUrls()[0])).filters.CheckIn();
+      var ranges = [];
       for (var start = fromBlock; start <= toBlock; start += cfg.leaderboardChunkSize) {
-        var end = Math.min(start + cfg.leaderboardChunkSize - 1, toBlock);
-        chunks.push(contract.queryFilter(filter, start, end));
+        ranges.push({ from: start, to: Math.min(start + cfg.leaderboardChunkSize - 1, toBlock) });
       }
-      return Promise.all(chunks);
-    }).then(function (chunkResults) {
+      // Sequential on purpose: parallel chunks get batched by ethers and
+      // the public RPCs reject batched eth_getLogs with -32005.
       var events = [];
-      chunkResults.forEach(function (list) { events = events.concat(list); });
+      function next(index) {
+        if (index >= ranges.length) return Promise.resolve(events);
+        return queryLogsWithFallback(filter, ranges[index].from, ranges[index].to)
+          .then(function (list) {
+            events = events.concat(list);
+            return next(index + 1);
+          });
+      }
+      return next(0);
+    }).then(function (events) {
       if (events.length === 0) {
         leaderboardNotLive("No check-ins found yet in the scanned block range. The leaderboard will fill in as Agent ID holders check in.");
         return;
